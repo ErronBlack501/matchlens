@@ -1,4 +1,51 @@
-# Model Card — MatchLens v2
+---
+license: mit
+language:
+  - en
+base_model: sentence-transformers/all-MiniLM-L6-v2
+pipeline_tag: text-ranking
+tags:
+  - resume-matching
+  - job-matching
+  - ranking
+  - employment
+  - scikit-learn
+  - sentence-transformers
+metrics:
+  - spearmanr
+library_name: scikit-learn
+model-index:
+  - name: MatchLens v2
+    results:
+      - task:
+          type: text-ranking
+          name: Resume-job ranking
+        dataset:
+          type: batuhanmtl/job_resume_fit
+          name: Job Resume Fit
+          split: train
+        metrics:
+          - type: spearmanr
+            name: Spearman vs ai_match_score (overall)
+            value: 0.706
+          - type: spearmanr
+            name: Spearman vs ai_match_score (within category)
+            value: 0.55
+          - type: spearmanr
+            name: Spearman vs skill_string_match_score (overall)
+            value: 0.569
+          - type: spearmanr
+            name: Spearman vs skill_string_match_score (within category)
+            value: 0.447
+          - type: spearmanr
+            name: Spearman vs fuzzy_match_score (overall)
+            value: 0.682
+          - type: spearmanr
+            name: Spearman vs fuzzy_match_score (within category)
+            value: 0.532
+---
+
+# MatchLens v2
 
 ## Summary
 
@@ -7,7 +54,25 @@
 - **Task**: predict a resume/job matching score, usable to rank multiple resumes for the same job posting
 - **Version**: v2
 - **Date**: 2026-10-02
-- **MLflow run**: `ridge_v2_rank_tuned`
+- **MLflow run**: `ridge_v2_rank_tuned` (`d062f6d762ca486685fa3dbf984c4eac`)
+- **License**: MIT
+- **Base text encoder**: [`sentence-transformers/all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), used frozen for feature extraction (not fine-tuned)
+
+## Training data
+
+The project's source datasets are:
+
+- [Resume Data for Ranking](https://www.kaggle.com/datasets/thejohnwick001/resume-data-for-ranking)
+- [Resume Dataset](https://www.kaggle.com/datasets/snehaanbhawal/resume-dataset)
+- [Job Description Dataset](https://www.kaggle.com/datasets/ravindrasinghrana/job-description-dataset)
+
+External validation used
+[`batuhanmtl/job_resume_fit`](https://huggingface.co/datasets/batuhanmtl/job_resume_fit),
+which contains 2,385 unseen resume/job pairs. The external validation dataset is
+not a training dataset.
+
+The MIT license metadata applies to this model repository's code and artifact;
+the source datasets remain subject to their own terms.
 
 ## Fundamental difference from v1
 
@@ -58,15 +123,28 @@ regression, preserving prediction order (original/calibrated Spearman =
 
 ## Performance
 
-**Internal** (blocked cross-validation, 5 resume folds × 5 job folds = 25
-splits; resumes and jobs are never simultaneously present in both train and
-test):
+**Internal — MLflow run `d062f6d762ca486685fa3dbf984c4eac`**
+(blocked cross-validation, 5 resume folds × 5 job folds = 25 splits; resumes
+and jobs are never simultaneously present in both train and test):
 
 | Metric | Value |
 |---|---|
-| Within-job Spearman (mean across 25 splits) | 0.366 ± 0.093 |
+| Best Ridge `alpha` | 100 |
+| Within-job Spearman (mean across 25 splits) | 0.367735 ± 0.091811 |
 | Baseline: simple average of the 3 features | 0.370 ± 0.093 |
 | Baseline: variance explained by job alone | 28.4% |
+
+MLflow logged the following mean within-job Spearman values during alpha
+tuning:
+
+| Ridge `alpha` | Mean Spearman |
+|---:|---:|
+| 0.001 | 0.366240 |
+| 0.01 | 0.366240 |
+| 0.1 | 0.366259 |
+| 1 | 0.366258 |
+| 10 | 0.366697 |
+| 100 | 0.367735 |
 
 None of the tested models (Ridge, Random Forest, Gradient Boosting)
 significantly outperforms a simple combination of the 3 best features on this
@@ -125,18 +203,23 @@ unrepresented sectors (healthcare, law, etc.) remains to be verified.
 
 ## Loading the model
 
+After downloading `model/full_pipeline_v2.pkl` and
+`src/custom_transformers_v2.py` from this repository:
+
 ```python
 import sys
-sys.path.append("src")  # required to deserialize CalibratedRankPipeline and ResumeFeatureBuilderV2
+sys.path.insert(0, "src")
 import joblib
 
-pipeline = joblib.load("data/processed/full_pipeline_v2.pkl")
+pipeline = joblib.load("model/full_pipeline_v2.pkl")
 score = pipeline.predict(raw_dataframe)  # array of floats between 0 and 1
 ```
 
-⚠️ `src/custom_transformers_v2.py` must be present and importable. The first
-call to `.predict()` downloads/loads `sentence-transformers/all-MiniLM-L6-v2`
-(about 90 MB, cached locally afterward).
+`src/custom_transformers_v2.py` must be present and importable before loading
+the pickle. The first call to `.predict()` downloads
+`sentence-transformers/all-MiniLM-L6-v2` (about 90 MB); it is cached locally
+afterward. Only load pickle files from sources you trust, because deserializing
+an untrusted pickle can execute code.
 
 ## Key dependencies
 
