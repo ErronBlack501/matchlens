@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explorer les CV et les offres · Resume Match Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0b1020;
+      color: #eef2ff;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background: radial-gradient(ellipse at 86% 0%, #1c3151 0, transparent 38%), #0b1020;
+    }
+    main { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 38px 0 72px; }
+    a { color: #73e0c1; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topline { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .eyebrow { color: #73e0c1; font-size: .75rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 22px 0 8px; font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.05em; }
+    h2 { margin: 0; font-size: 1.15rem; }
+    .intro, .muted { color: #aab6cb; line-height: 1.6; }
+    .intro { max-width: 720px; margin: 0; }
+    .summary, .toolbar, .card, .result, dialog {
+      border: 1px solid #293650;
+      background: rgba(17, 26, 46, .92);
+      border-radius: 14px;
+    }
+    .summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 22px; padding: 16px; }
+    .selection-chip { flex: 1 1 220px; color: #aab6cb; font-size: .88rem; }
+    .selection-chip strong { display: block; overflow-wrap: anywhere; color: #eef2ff; margin-top: 5px; }
+    .toolbar { padding: 18px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+    button, input {
+      font: inherit;
+    }
+    button {
+      border: 1px solid #34425e;
+      border-radius: 9px;
+      padding: 10px 14px;
+      background: #111a2e;
+      color: #dce5f6;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { border-color: #73e0c1; }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    .tab[aria-selected="true"], .primary {
+      border-color: #73e0c1;
+      background: #73e0c1;
+      color: #0b1920;
+    }
+    .search { display: flex; gap: 10px; }
+    input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid #34425e;
+      border-radius: 9px;
+      padding: 11px 12px;
+      background: #0d1528;
+      color: #eef2ff;
+    }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+    .card { display: flex; flex-direction: column; min-height: 250px; padding: 18px; }
+    .card-top { display: flex; justify-content: space-between; gap: 10px; color: #9aa8c0; font-size: .78rem; }
+    .badge { color: #73e0c1; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
+    .card h2 { margin: 16px 0 8px; overflow-wrap: anywhere; }
+    .excerpt {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 4;
+      color: #aab6cb;
+      font-size: .9rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+    .card-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 16px; }
+    .card-actions button { flex: 1; padding-inline: 8px; }
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 22px 0; }
+    #page-label { min-width: 105px; color: #aab6cb; text-align: center; font-size: .9rem; }
+    .compare { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 24px; }
+    .compare .primary { margin-left: auto; }
+    #message { min-height: 1.4em; color: #f5ca7a; }
+    .result { display: none; margin-top: 16px; padding: 20px; }
+    .result.visible { display: block; }
+    .score { color: #73e0c1; font-size: 2rem; font-weight: 800; }
+    .warnings { color: #f5ca7a; }
+    dialog { width: min(760px, calc(100% - 28px)); max-height: 82vh; padding: 0; color: #eef2ff; }
+    dialog::backdrop { background: rgba(4, 8, 17, .78); backdrop-filter: blur(4px); }
+    .dialog-inner { padding: 22px; }
+    .dialog-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+    .dialog-body { max-height: 62vh; overflow: auto; margin-top: 18px; }
+    .detail-field { margin: 0 0 18px; }
+    .detail-field h3 { margin: 0 0 7px; color: #73e0c1; font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; }
+    .detail-field pre { margin: 0; color: #dce5f6; font: inherit; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .resume-preview { width: 100%; min-height: 420px; border: 0; border-radius: 8px; background: #fff; }
+    .empty { grid-column: 1 / -1; padding: 36px; text-align: center; color: #aab6cb; }
+    @media (max-width: 850px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 580px) {
+      main { padding-top: 26px; }
+      .cards { grid-template-columns: 1fr; }
+      .search { flex-direction: column; }
+      .compare .primary { width: 100%; margin-left: 0; }
+      .card { min-height: 220px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="topline">
+      <a href="/docs">← Documentation API</a>
+      <div class="eyebrow">Laboratoire · Matching v2</div>
+    </div>
+    <h1>Explorer les données</h1>
+    <p class="intro">Parcourez les CV et les offres par cartes, consultez leur contenu complet, puis sélectionnez un élément de chaque côté pour lancer une comparaison.</p>
+
+    <section class="summary" aria-label="Sélection actuelle">
+      <div class="selection-chip">CV sélectionné<strong id="selected-resume">Aucun</strong></div>
+      <div class="selection-chip">Offre sélectionnée<strong id="selected-job">Aucune</strong></div>
+      <span class="muted">{{ resume_count }} CV dédoublonnés · {{ job_count }} offres · modèle {{ "chargé" if model_loaded else "en attente" }}</span>
+    </section>
+
+    <section class="toolbar">
+      <div class="tabs" role="tablist" aria-label="Type de données à parcourir">
+        <button class="tab" id="resume-tab" type="button" role="tab" aria-selected="true">CV</button>
+        <button class="tab" id="job-tab" type="button" role="tab" aria-selected="false">Offres d’emploi</button>
+      </div>
+      <form class="search" id="search-form">
+        <input id="search-query" type="search" placeholder="Rechercher par catégorie ou texte de CV">
+        <button class="primary" type="submit">Rechercher</button>
+      </form>
+    </section>
+
+    <section class="cards" id="cards" aria-live="polite"></section>
+    <nav class="pagination" aria-label="Pagination">
+      <button id="previous-page" type="button">← Précédent</button>
+      <span id="page-label">Page 1 sur 1</span>
+      <button id="next-page" type="button">Suivant →</button>
+    </nav>
+
+    <section class="compare">
+      <span class="muted">Choisissez un CV et une offre pour calculer leur compatibilité.</span>
+      <button class="primary" id="evaluate" type="button" disabled>Comparer les sélections</button>
+    </section>
+    <p id="message" role="status" aria-live="polite"></p>
+    <section class="result" id="result" aria-live="polite">
+      <div class="muted">Score estimé</div>
+      <div class="score" id="score"></div>
+      <ul class="warnings" id="warnings"></ul>
+    </section>
+  </main>
+
+  <dialog id="details-dialog" aria-labelledby="details-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <div>
+          <div class="eyebrow">Détail de la fiche</div>
+          <h2 id="details-title"></h2>
+        </div>
+        <button id="close-details" type="button" aria-label="Fermer les détails">Fermer</button>
+      </div>
+      <div class="dialog-body" id="details-body"></div>
+    </div>
+  </dialog>
+
+  <script>
+    const pageSize = 12;
+    const state = {
+      type: "resumes",
+      pages: { resumes: 1, jobs: 1 },
+      queries: { resumes: "", jobs: "" },
+      selected: { resumes: null, jobs: null }
+    };
+    const cards = document.getElementById("cards");
+    const searchQuery = document.getElementById("search-query");
+    const message = document.getElementById("message");
+    const dialog = document.getElementById("details-dialog");
+
+    function labelFor(type, item) {
+      return type === "resumes"
+        ? `${item.category || "Catégorie non renseignée"} · CV #${item.id}`
+        : `${item.title || "Intitulé non renseigné"} · Offre #${item.id}`;
+    }
+
+    function updateSelection() {
+      const resume = state.selected.resumes;
+      const job = state.selected.jobs;
+      document.getElementById("selected-resume").textContent = resume ? resume.label : "Aucun";
+      document.getElementById("selected-job").textContent = job ? job.label : "Aucune";
+      document.getElementById("evaluate").disabled = !(resume && job);
+    }
+
+    function appendDetailField(container, label, value) {
+      if (!value) return;
+      const field = document.createElement("section");
+      field.className = "detail-field";
+      const heading = document.createElement("h3");
+      heading.textContent = label;
+      const content = document.createElement("pre");
+      content.textContent = value;
+      field.append(heading, content);
+      container.append(field);
+    }
+
+    function appendResumePreview(container, html) {
+      const field = document.createElement("section");
+      field.className = "detail-field";
+      const heading = document.createElement("h3");
+      heading.textContent = "CV mis en forme";
+      const preview = document.createElement("iframe");
+      preview.className = "resume-preview";
+      preview.title = "CV mis en forme";
+      preview.setAttribute("sandbox", "");
+      preview.srcdoc = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>${html}</body>
+</html>`;
+      field.append(heading, preview);
+      container.append(field);
+    }
+
+    async function showDetails(type, id) {
+      const response = await fetch(`/api/library/${type}/${id}`);
+      if (!response.ok) throw new Error("Impossible de charger le détail.");
+      const item = await response.json();
+      const body = document.getElementById("details-body");
+      body.replaceChildren();
+      if (type === "resumes") {
+        document.getElementById("details-title").textContent =
+          `${item.category || "CV"} · CV #${item.id}`;
+        appendDetailField(body, "Catégorie", item.category);
+        if (item.resume_html) {
+          appendResumePreview(body, item.resume_html);
+        } else {
+          appendDetailField(body, "Contenu complet du CV", item.resume_text);
+        }
+      } else {
+        document.getElementById("details-title").textContent =
+          `${item.title || "Offre"} · #${item.id}`;
+        appendDetailField(body, "Qualifications", item.qualifications);
+        appendDetailField(body, "Compétences", item.skills);
+        appendDetailField(body, "Description", item.description);
+        appendDetailField(body, "Responsabilités", item.responsibilities);
+      }
+      dialog.showModal();
+    }
+
+    function makeCard(type, item) {
+      const card = document.createElement("article");
+      card.className = "card";
+      const top = document.createElement("div");
+      top.className = "card-top";
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = type === "resumes" ? (item.category || "CV") : "Offre";
+      const id = document.createElement("span");
+      id.textContent = `#${item.id}`;
+      top.append(badge, id);
+
+      const title = document.createElement("h2");
+      title.textContent = type === "resumes"
+        ? `Profil ${item.category || "CV"}`
+        : (item.title || "Offre sans intitulé");
+      const excerpt = document.createElement("p");
+      excerpt.className = "excerpt";
+      excerpt.textContent = item.excerpt || "Aucun aperçu disponible.";
+
+      const actions = document.createElement("div");
+      actions.className = "card-actions";
+      const detailsButton = document.createElement("button");
+      detailsButton.type = "button";
+      detailsButton.textContent = "Voir le détail";
+      detailsButton.addEventListener("click", () => {
+        showDetails(type, item.id).catch(error => { message.textContent = error.message; });
+      });
+      const selectButton = document.createElement("button");
+      selectButton.type = "button";
+      const selectionKey = type;
+      const alreadySelected = state.selected[selectionKey]?.id === item.id;
+      selectButton.className = alreadySelected ? "primary" : "";
+      selectButton.textContent = alreadySelected ? "Sélectionné" : "Choisir";
+      selectButton.addEventListener("click", () => {
+        state.selected[selectionKey] = { id: item.id, label: labelFor(type, item) };
+        updateSelection();
+        loadPage().catch(error => { message.textContent = error.message; });
+      });
+      actions.append(detailsButton, selectButton);
+      card.append(top, title, excerpt, actions);
+      return card;
+    }
+
+    async function loadPage() {
+      message.textContent = "";
+      const query = state.queries[state.type];
+      const page = state.pages[state.type];
+      const params = new URLSearchParams({ q: query, page: String(page), page_size: String(pageSize) });
+      const response = await fetch(`/api/library/${state.type}?${params}`);
+      if (!response.ok) throw new Error("Impossible de charger les données. Vérifiez PostgreSQL et l’import des CSV.");
+      const data = await response.json();
+      cards.replaceChildren();
+      if (data.items.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Aucun résultat pour cette recherche.";
+        cards.append(empty);
+      } else {
+        for (const item of data.items) cards.append(makeCard(state.type, item));
+      }
+      const pageCount = Math.max(1, Math.ceil(data.total / pageSize));
+      document.getElementById("page-label").textContent = `Page ${data.page} sur ${pageCount} · ${data.total} résultats`;
+      document.getElementById("previous-page").disabled = data.page <= 1;
+      document.getElementById("next-page").disabled = data.page >= pageCount;
+    }
+
+    function selectType(type) {
+      state.type = type;
+      const isResume = type === "resumes";
+      document.getElementById("resume-tab").setAttribute("aria-selected", String(isResume));
+      document.getElementById("job-tab").setAttribute("aria-selected", String(!isResume));
+      searchQuery.value = state.queries[type];
+      searchQuery.placeholder = isResume
+        ? "Rechercher par catégorie ou texte de CV"
+        : "Rechercher par intitulé ou compétence";
+      loadPage().catch(error => { message.textContent = error.message; });
+    }
+
+    document.getElementById("resume-tab").addEventListener("click", () => selectType("resumes"));
+    document.getElementById("job-tab").addEventListener("click", () => selectType("jobs"));
+    document.getElementById("search-form").addEventListener("submit", event => {
+      event.preventDefault();
+      state.queries[state.type] = searchQuery.value.trim();
+      state.pages[state.type] = 1;
+      loadPage().catch(error => { message.textContent = error.message; });
+    });
+    document.getElementById("previous-page").addEventListener("click", () => {
+      state.pages[state.type] = Math.max(1, state.pages[state.type] - 1);
+      loadPage().catch(error => { message.textContent = error.message; });
+    });
+    document.getElementById("next-page").addEventListener("click", () => {
+      state.pages[state.type] += 1;
+      loadPage().catch(error => { message.textContent = error.message; });
+    });
+    document.getElementById("close-details").addEventListener("click", () => dialog.close());
+    document.getElementById("evaluate").addEventListener("click", async () => {
+      const resume = state.selected.resumes;
+      const job = state.selected.jobs;
+      if (!resume || !job) return;
+      message.textContent = "";
+      document.getElementById("result").classList.remove("visible");
+      try {
+        const response = await fetch("/evaluate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ resume_id: resume.id, job_id: job.id })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Le calcul a échoué.");
+        document.getElementById("score").textContent =
+          new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 }).format(data.matched_score);
+        const warnings = document.getElementById("warnings");
+        warnings.replaceChildren();
+        for (const warning of data.warnings) {
+          const item = document.createElement("li");
+          item.textContent = warning;
+          warnings.append(item);
+        }
+        document.getElementById("result").classList.add("visible");
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+
+    updateSelection();
+    loadPage().catch(error => { message.textContent = error.message; });
+  </script>
+</body>
+</html>

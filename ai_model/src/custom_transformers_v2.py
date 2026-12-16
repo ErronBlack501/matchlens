@@ -1,4 +1,5 @@
 import ast
+
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
@@ -6,7 +7,7 @@ from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 
 
-# --- Parsing helpers, matching notebook 11 (map_current_*_to_canonical) ---
+# --- Parsing helpers, identical to notebook 11 (map_current_*_to_canonical) ---
 
 def normalize_skill(skill):
     return " ".join(str(skill).strip().lower().split())
@@ -30,13 +31,15 @@ def parse_required_list(x):
 
 
 def join_list_col(x):
-    """Matches notebook 12, cell 1 (building education_text)."""
+    """Join the items of a stringified list into one space-separated text (notebook 12, cell 1)."""
     items = safe_literal_list(x)
     return " ".join(str(i) for i in items if str(i).strip() and str(i).lower() != "nan")
 
 
-# --- Build "canonical" text, EXACTLY as in map_current_*_to_canonical (notebook 11) ---
-# No cleaning or sorting: reproduce the mapping exactly, including the literal "nan" for missing fields.
+# --- Pivot texts, EXACTLY as built by map_current_*_to_canonical (notebook 11) ---
+# No cleaning and no sorting: the original list order is kept, and the literal
+# string "nan" ends up in the text when a field is missing (str(NaN)). That quirk
+# was present in the training data, so it must be reproduced as is.
 
 def build_resume_raw_text(row):
     skills = parse_skills_list(row.get("skills"))
@@ -58,15 +61,15 @@ def build_education_candidate_text(row):
 
 class ResumeFeatureBuilderV2(BaseEstimator, TransformerMixin):
     """
-    Takes a DataFrame with RAW columns (same names as the original CSV:
+    Takes a DataFrame of RAW columns (same names as the original CSV:
     career_objective, skills, responsibilities.1, skills_required,
-    educationaL_requirements, degree_names, major_field_of_studies) et produit
-    the 3 features retained for the v2 model: semantic_similarity,
+    educationaL_requirements, degree_names, major_field_of_studies) and
+    produces the 3 features used by the v2 model: semantic_similarity,
     education_similarity, skills_soft_coverage.
 
-    The embedding model is NEVER serialized in the pickle: only its name
-    (embedding_model_name) is stored, and it is reloaded from the local
-    cache after each deserialization (see __getstate__).
+    The embedding model is NEVER serialized in the pickle: only its name is
+    stored (embedding_model_name), and it is reloaded from the local cache
+    after unpickling (see __getstate__).
     """
 
     def __init__(self, embedding_model_name=EMBEDDING_MODEL_NAME):
@@ -87,6 +90,7 @@ class ResumeFeatureBuilderV2(BaseEstimator, TransformerMixin):
         return self
 
     def _embed_or_nan(self, texts, embedder):
+        """Encode each distinct text once; empty texts yield NaN rows."""
         clean = texts.fillna("").astype(str).str.strip() if hasattr(texts, "fillna") else pd.Series(texts).fillna("").astype(str).str.strip()
         uniques = clean[clean != ""].unique().tolist()
         if not uniques:
@@ -112,6 +116,50 @@ class ResumeFeatureBuilderV2(BaseEstimator, TransformerMixin):
         C = vecs[[idx[s] for s in candidate_skills]]
         R = vecs[[idx[s] for s in required_skills]]
         return float((R @ C.T).max(axis=1).mean())
+
+    def explain_skill_matches(self, candidate_skills, required_skills):
+        candidate_skills = parse_skills_list(candidate_skills)
+        required_skills = list(dict.fromkeys(parse_required_list(required_skills)))
+        if not required_skills:
+            return []
+
+        if not candidate_skills:
+            return [
+                {
+                    "required_skill": required,
+                    "candidate_skill": None,
+                    "similarity": None,
+                }
+                for required in required_skills
+            ]
+
+        embedder = self._get_embedder()
+        all_skills = sorted(set(candidate_skills) | set(required_skills))
+        vectors = np.asarray(
+            embedder.encode(
+                all_skills,
+                batch_size=64,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+            )
+        )
+        index = {skill: position for position, skill in enumerate(all_skills)}
+        candidate_vectors = vectors[[index[skill] for skill in candidate_skills]]
+        required_vectors = vectors[[index[skill] for skill in required_skills]]
+        similarities = required_vectors @ candidate_vectors.T
+
+        return [
+            {
+                "required_skill": required,
+                "candidate_skill": candidate_skills[int(best_index)],
+                "similarity": float(similarity),
+            }
+            for required, best_index, similarity in zip(
+                required_skills,
+                similarities.argmax(axis=1),
+                similarities.max(axis=1),
+            )
+        ]
 
     def transform(self, X):
         embedder = self._get_embedder()
@@ -141,10 +189,11 @@ class ResumeFeatureBuilderV2(BaseEstimator, TransformerMixin):
             "education_similarity": education_similarity,
             "skills_soft_coverage": skills_soft_coverage,
         })
-        
+
+
 class CalibratedRankPipeline(BaseEstimator, RegressorMixin):
-    """Chains ResumeFeatureBuilderV2 -> Ridge (rank) -> isotonic calibrator (score 0-1).
-    A single object: .predict(raw DataFrame) -> calibrated score."""
+    """Chains ResumeFeatureBuilderV2 -> Ridge (rank) -> isotonic calibrator (0-1 score).
+    One object: .predict(raw DataFrame) -> calibrated score."""
 
     def __init__(self, feature_builder, rank_estimator, calibrator):
         self.feature_builder = feature_builder
@@ -152,9 +201,18 @@ class CalibratedRankPipeline(BaseEstimator, RegressorMixin):
         self.calibrator = calibrator
 
     def fit(self, X, y=None):
-        return self  # The 3 components are already trained separately (steps 5 and 8).
+        return self  # the 3 components are already trained separately (steps 5 and 8)
 
     def predict(self, X):
         features = self.feature_builder.transform(X)
         raw_rank = self.rank_estimator.predict(features)
-        return self.calibrator.predict(raw_rank)        
+        return self.calibrator.predict(raw_rank)
+
+    def predict_detailed(self, X):
+        """Return features, raw ranking score and calibrated score in a single pass."""
+        features = self.feature_builder.transform(X)
+        raw_rank = self.rank_estimator.predict(features)
+        out = features.copy()
+        out["ranking_score"] = raw_rank
+        out["matched_score"] = self.calibrator.predict(raw_rank)
+        return out

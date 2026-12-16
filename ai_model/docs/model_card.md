@@ -1,5 +1,7 @@
 # Model Card — Resume Ranking
 
+> Historical card for v1. The current model is [MatchLens v2](./model_card_v2.md).
+
 ## Summary
 
 - **Model**: Random Forest Regressor (scikit-learn)

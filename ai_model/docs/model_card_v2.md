@@ -1,7 +1,8 @@
-# Model Card — Resume Ranking v2
+# Model Card — MatchLens v2
 
 ## Summary
 
+- **Name**: MatchLens v2
 - **Model**: Ridge Regression (scikit-learn), trained on within-job relative ranks, followed by isotonic calibration to the 0–1 scale
 - **Task**: predict a resume/job matching score, usable to rank multiple resumes for the same job posting
 - **Version**: v2
@@ -142,3 +143,5 @@ call to `.predict()` downloads/loads `sentence-transformers/all-MiniLM-L6-v2`
 - scikit-learn 1.9.0
 - sentence-transformers (see `pyproject.toml` for the exact pinned version)
 - pandas, numpy, scipy
+
+**Proximity to the posting's wording is rewarded.** `semantic_similarity` compares the whole resume text with the whole job text. A resume that echoes the posting scores higher than a stronger resume that lists extra skills absent from the posting (checked on a synthetic pair: 0.904 vs 0.734, with an identical skills coverage of 1.0). As a consequence, `skills_match` saturates at 1.0 once all required skills are covered, and a resume copying the posting would be expected to score near the top (not tested).
