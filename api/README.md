@@ -10,7 +10,7 @@ FastAPI API exposing **MatchLens v2**, the resume/job matching model trained in
 uv sync
 ```
 
-## Local UI and PostgreSQL
+## Local PostgreSQL
 
 From the repository root, start the local PostgreSQL container:
 
@@ -26,8 +26,8 @@ uv run python -m api.import_data
 uv run python -m api
 ```
 
-The API is available at <http://127.0.0.1:8000>. To start the React frontend,
-open another terminal:
+The API is available at <http://127.0.0.1:8000>. To start the React frontend
+from the repository root, open another terminal:
 
 ```powershell
 cd frontend/resume-to-job-matching-playtest
@@ -37,8 +37,7 @@ pnpm dev
 ```
 
 Open <http://127.0.0.1:3000> to browse CVs and job postings in paginated cards,
-inspect full details, select a pair, and calculate its score. The earlier
-server-rendered browser remains available at `/selection`.
+inspect full details, select a pair, and calculate its score.
 CV pages are balanced across categories, and repeated CV text (ignoring case
 and whitespace) is imported only once. The importer can load more or fewer records with
 `--job-limit 0` (all jobs) or `--resume-limit N`. It stores the resume
@@ -65,9 +64,6 @@ uv run python -m api
 The API starts on `http://localhost:8000`. Interactive documentation: `http://localhost:8000/docs`.
 
 ## Endpoints
-
-### `GET /` and `GET /selection`
-Dedicated paginated card browser with full CV/job details and pair selection.
 
 ### `POST /evaluate`
 Scores selected database records using the same v2 inference pipeline as `/predict`.

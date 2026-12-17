@@ -9,7 +9,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import psycopg
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
 from custom_transformers_v2 import CalibratedRankPipeline
@@ -24,8 +24,6 @@ from api.schemas import (
 from api.database import connect_database, initialize_database
 from api.resume_parser import build_resume_model_fields, split_job_skills
 from api.scoring import ReferenceDistributions, build_response_payload
-from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 
 
 class HealthResponse(BaseModel):
@@ -36,9 +34,6 @@ class HealthResponse(BaseModel):
 
 PIPELINE_PATH = Path(__file__).resolve().parents[2] / "model" / "full_pipeline_v2.pkl"
 DISTRIBUTIONS_PATH = Path(__file__).resolve().parents[2] / "model" / "v2_score_distributions.json"
-TEMPLATES = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
-
-
 class EvaluationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     resume_id: int
@@ -158,33 +153,6 @@ def create_app() -> FastAPI:
     )
     async def health() -> HealthResponse:
         return HealthResponse(status="ok", model_loaded=state["pipeline"] is not None)
-
-    @application.get("/", response_class=HTMLResponse)
-    @application.get("/selection", response_class=HTMLResponse)
-    async def selection_page(request: Request) -> HTMLResponse:
-        try:
-            initialize_database()
-            with connect_database() as connection:
-                resume_count = connection.execute(
-                    "SELECT COUNT(*) AS count FROM resumes"
-                ).fetchone()["count"]
-                job_count = connection.execute(
-                    "SELECT COUNT(*) AS count FROM jobs"
-                ).fetchone()["count"]
-        except psycopg.Error as error:
-            raise HTTPException(
-                status_code=503,
-                detail="PostgreSQL is unavailable. Start it with `docker compose up -d postgres`.",
-            ) from error
-        return TEMPLATES.TemplateResponse(
-            request=request,
-            name="selection.html",
-            context={
-                "resume_count": resume_count,
-                "job_count": job_count,
-                "model_loaded": state["pipeline"] is not None,
-            },
-        )
 
     @application.get("/api/resumes")
     async def search_resumes(q: str = ""):
