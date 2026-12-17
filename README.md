@@ -116,6 +116,10 @@ To test the API manually:
 Invoke-RestMethod http://127.0.0.1:8000/health
 ```
 
+GitHub Actions runs the API tests, frontend lint, and frontend production build
+on pushes and pull requests targeting `master`. The workflow can also be
+started manually from the Actions tab.
+
 ## Development
 
 The `ai_model` package development dependencies include JupyterLab:
