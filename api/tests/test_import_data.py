@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from api import score_request
+from api import app, score_request
 from api.import_data import _job_rows, _resume_rows
 from api.resume_parser import (
     build_resume_model_fields,
@@ -17,6 +17,12 @@ from api.schemas import MatchRequest
 
 
 class ImportDataTests(unittest.TestCase):
+    def test_html_selection_routes_are_not_registered(self):
+        routes = {route.path for route in app.routes}
+
+        self.assertNotIn("/", routes)
+        self.assertNotIn("/selection", routes)
+
     def test_resume_rows_map_raw_and_html_obey_limit_and_deduplicate(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "resumes.csv"
