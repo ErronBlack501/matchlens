@@ -26,18 +26,26 @@ uv run python -m api.import_data
 uv run python -m api
 ```
 
-To populate the Render database, run the importer from this `api` directory in
+To populate a Neon database, run the importer from this `api` directory in
 the full repository checkout (the CSV files are in the sibling `ai_model`
-directory). Set `DATABASE_URL` to Render's **External Database URL** first:
+directory). Set `DATABASE_URL` to the connection string from the Neon console:
 
 ```powershell
-$env:DATABASE_URL = Read-Host "Render External Database URL"
-uv run python -m api.import_data
-Remove-Item Env:DATABASE_URL
+$secureUrl = Read-Host "Neon connection string" -AsSecureString
+$env:DATABASE_URL = [System.Net.NetworkCredential]::new("", $secureUrl).Password
+try {
+    uv run python -m api.import_data --job-limit 5000
+} finally {
+    Remove-Item Env:DATABASE_URL
+    Remove-Variable secureUrl
+}
 ```
 
-The importer replaces the existing resumes and jobs. By default it imports all
-resumes and the first 5,000 jobs.
+The importer replaces all existing rows in `resumes` and `jobs`. It imports all
+resumes and, by default, the first 5,000 jobs. Pass `--job-limit 0` to import
+every job instead; the job CSV is about 1.7 GB, so check your Neon storage
+limits before doing so. The connection string is read from the environment and
+is not saved by the importer.
 
 The API is available at <http://127.0.0.1:8000>. To start the React frontend
 from the repository root, open another terminal:

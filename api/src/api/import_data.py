@@ -18,7 +18,6 @@ REQUIRED_COLUMNS = {
     "jobs": {"Job Title", "Qualifications", "Job Description", "skills", "Responsibilities"},
 }
 
-
 def _validate_headers(reader: csv.DictReader[str], dataset: str) -> None:
     columns = set(reader.fieldnames or [])
     missing = REQUIRED_COLUMNS[dataset] - columns
