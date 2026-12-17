@@ -1,0 +1,21 @@
+{
+	"rewrites": [
+		{
+			"source": "/api/:path*",
+			"destination": "https://your-api.onrender.com/api/:path*"
+		},
+		{
+			"source": "/predict",
+			"destination": "https://your-api.onrender.com/predict"
+		},
+		{
+			"source": "/evaluate",
+			"destination": "https://your-api.onrender.com/evaluate"
+		},
+		{
+			"source": "/health",
+			"destination": "https://your-api.onrender.com/health"
+		},
+		{ "source": "/(.*)", "destination": "/index.html" }
+	]
+}
