@@ -26,6 +26,19 @@ uv run python -m api.import_data
 uv run python -m api
 ```
 
+To populate the Render database, run the importer from this `api` directory in
+the full repository checkout (the CSV files are in the sibling `ai_model`
+directory). Set `DATABASE_URL` to Render's **External Database URL** first:
+
+```powershell
+$env:DATABASE_URL = Read-Host "Render External Database URL"
+uv run python -m api.import_data
+Remove-Item Env:DATABASE_URL
+```
+
+The importer replaces the existing resumes and jobs. By default it imports all
+resumes and the first 5,000 jobs.
+
 The API is available at <http://127.0.0.1:8000>. To start the React frontend
 from the repository root, open another terminal:
 
