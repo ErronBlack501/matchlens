@@ -1,4 +1,5 @@
 import sys
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -12,7 +13,7 @@ import psycopg
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
-from custom_transformers_v2 import CalibratedRankPipeline
+from custom_transformers_v2 import EMBEDDING_MODEL_NAME, CalibratedRankPipeline
 from api.schemas import (
     JobDetail,
     JobPage,
@@ -34,6 +35,17 @@ class HealthResponse(BaseModel):
 
 PIPELINE_PATH = Path(__file__).resolve().parents[2] / "model" / "full_pipeline_v2.pkl"
 DISTRIBUTIONS_PATH = Path(__file__).resolve().parents[2] / "model" / "v2_score_distributions.json"
+
+
+def _warm_embedding_model() -> None:
+    try:
+        from sentence_transformers import SentenceTransformer
+
+        SentenceTransformer(EMBEDDING_MODEL_NAME)
+    except Exception:
+        pass
+
+
 class EvaluationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     resume_id: int
@@ -127,6 +139,7 @@ def create_app() -> FastAPI:
         initialize_database()
         state["pipeline"] = pipeline
         state["distributions"] = ReferenceDistributions(DISTRIBUTIONS_PATH)
+        threading.Thread(target=_warm_embedding_model, daemon=True).start()
         yield
         state["pipeline"] = None
         state["distributions"] = None
